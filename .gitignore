@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+backend/physics/power_flow.so
+*.pdf
+node_modules/

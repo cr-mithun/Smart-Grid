@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TNEB Smart Grid — SCADA Command Centre</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ─── Design System ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:        #060b14;
+      --surface:   #0c1422;
+      --surface2:  #101c2e;
+      --border:    #1a3150;
+      --border2:   #0f2035;
+      --text:      #c8d8e8;
+      --dim:       #4a6278;
+      --cyan:      #00d4f5;
+      --green:     #00e676;
+      --amber:     #ffb300;
+      --orange:    #ff6d00;
+      --red:       #ff1744;
+      --blue:      #448aff;
+      --purple:    #9c27b0;
+      --teal:      #00bfa5;
+      --font-mono: 'Share Tech Mono', 'Courier New', monospace;
+      --font-ui:   'Rajdhani', sans-serif;
+    }
+
+    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); }
+
+    body {
+      display: grid;
+      grid-template-rows: 52px 1fr;
+      font-family: var(--font-mono);
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    /* ─── Scanline overlay ──────────────────────────────────── */
+    body::after {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        0deg, transparent, transparent 2px,
+        rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px
+      );
+      pointer-events: none; z-index: 1000;
+    }
+
+    /* ─── Header ────────────────────────────────────────────── */
+    header {
+      background: linear-gradient(90deg, #04080f, #081220, #04080f);
+      border-bottom: 1px solid var(--cyan);
+      display: flex; align-items: center;
+      padding: 0 16px; gap: 0;
+      position: relative; overflow: hidden;
+    }
+    header::before {
+      content: '';
+      position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      animation: scanH 4s linear infinite;
+    }
+    @keyframes scanH { 0%{left:-100%} 100%{left:100%} }
+
+    .logo-block { display: flex; align-items: center; gap: 10px; margin-right: 32px; }
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: var(--cyan);
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; color: #000; font-weight: bold;
+      animation: hexPulse 2s ease-in-out infinite;
+    }
+    @keyframes hexPulse { 0%,100%{opacity:1} 50%{opacity:0.7} }
+    .logo-text { font-family: var(--font-ui); font-size: 17px; font-weight: 700;
+                 color: var(--cyan); letter-spacing: 3px; }
+    .logo-sub { font-size: 9px; color: var(--dim); letter-spacing: 2px; }
+
+    .hdr-sep { width: 1px; height: 30px; background: var(--border); margin: 0 20px; }
+
+    .hdr-stat { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 80px; }
+    .hdr-val { font-size: 18px; font-weight: bold; line-height: 1; }
+    .hdr-lbl { font-size: 9px; color: var(--dim); letter-spacing: 1px; }
+
+    .hdr-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+
+    .live-badge {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(0,230,118,0.08);
+      border: 1px solid rgba(0,230,118,0.3);
+      border-radius: 3px; padding: 4px 10px;
+      font-size: 11px; color: var(--green);
+    }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green);
+                animation: liveDot 1s ease-in-out infinite; }
+    @keyframes liveDot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+    /* ─── Main Layout ───────────────────────────────────────── */
+    .main {
+      display: grid;
+      grid-template-columns: 310px 1fr 290px;
+      overflow: hidden;
+    }
+
+    /* ─── Left Panel ────────────────────────────────────────── */
+    .panel-left {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      overflow-y: auto; overflow-x: hidden;
+    }
+
+    /* ─── Center ────────────────────────────────────────────── */
+    .center {
+      display: grid;
+      grid-template-rows: 58% 42%;
+      overflow: hidden;
+    }
+
+    .topo-area {
+      background: #040a12;
+      border-bottom: 1px solid var(--border);
+      position: relative; overflow: hidden;
+    }
+    .topo-area::before {
+      content: 'GRID TOPOLOGY — COIMBATORE MULTI-ZONE — 400kV/110kV/33kV';
+      position: absolute; top: 6px; left: 8px;
+      font-size: 9px; color: var(--dim); letter-spacing: 1.5px; z-index: 10;
+    }
+
+    .zones-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      overflow: hidden;
+    }
+
+    /* ─── Right Panel ───────────────────────────────────────── */
+    .panel-right {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      overflow-y: auto;
+    }
+
+    /* ─── Section headers ───────────────────────────────────── */
+    .sec-hdr {
+      font-size: 9px; letter-spacing: 2px; color: var(--cyan);
+      padding: 8px 12px 4px;
+      border-bottom: 1px solid var(--border2);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .sec-hdr::before {
+      content: ''; width: 3px; height: 10px;
+      background: var(--cyan); border-radius: 1px;
+    }
+
+    /* ─── KPI block ─────────────────────────────────────────── */
+    .kpi-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 1px; background: var(--border2);
+      margin: 0 0 1px;
+    }
+    .kpi-cell {
+      background: var(--surface2);
+      padding: 8px 10px;
+      position: relative; overflow: hidden;
+    }
+    .kpi-cell::after {
+      content: ''; position: absolute;
+      bottom: 0; left: 0; right: 0; height: 2px;
+      background: var(--border);
+    }
+    .kpi-v { font-size: 22px; line-height: 1; font-weight: bold; color: var(--cyan); }
+    .kpi-u { font-size: 9px; color: var(--dim); }
+    .kpi-l { font-size: 9px; color: var(--dim); letter-spacing: 1px; margin-top: 2px; }
+
+    /* ─── Frequency meter ───────────────────────────────────── */
+    .freq-block { padding: 10px 12px; background: var(--surface2); }
+    .freq-big {
+      font-size: 42px; text-align: center; line-height: 1;
+      font-weight: bold; letter-spacing: -1px;
+      transition: color 0.3s;
+    }
+    .freq-ok   { color: var(--green); }
+    .freq-warn { color: var(--amber); }
+    .freq-crit { color: var(--red); animation: blink 0.4s step-end infinite; }
+    @keyframes blink { 50%{opacity: 0.3} }
+    .freq-sub { text-align: center; font-size: 9px; color: var(--dim); letter-spacing: 2px; }
+    .freq-track {
+      position: relative; height: 8px;
+      background: linear-gradient(90deg, var(--red) 0%, var(--amber) 25%, var(--green) 45%, var(--green) 55%, var(--amber) 75%, var(--red) 100%);
+      border-radius: 4px; margin: 8px 0 3px;
+      overflow: hidden;
+    }
+    .freq-needle {
+      position: absolute; top: -2px; width: 4px; height: 12px;
+      background: #fff; border-radius: 2px;
+      transform: translateX(-50%);
+      transition: left 0.15s ease;
+      box-shadow: 0 0 6px rgba(255,255,255,0.8);
+    }
+    .freq-scale {
+      display: flex; justify-content: space-between;
+      font-size: 9px; color: var(--dim);
+    }
+    .rocof-val { text-align: center; font-size: 10px; color: var(--dim); margin-top: 4px; }
+    .rocof-warn { color: var(--orange); }
+    .rocof-crit { color: var(--red); }
+
+    /* ─── Generator dispatch ────────────────────────────────── */
+    .dispatch-block { padding: 8px 12px; }
+    .gen-strip {
+      display: flex; height: 20px; border-radius: 3px;
+      overflow: hidden; gap: 2px; margin: 6px 0;
+    }
+    .gen-seg {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 9px; font-weight: bold;
+      transition: width 0.4s ease; overflow: hidden;
+      white-space: nowrap;
+    }
+    .gen-leg {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 3px; font-size: 10px;
+    }
+    .gen-leg-item { display: flex; align-items: center; gap: 5px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ─── BESS ──────────────────────────────────────────────── */
+    .bess-block { padding: 6px 12px; }
+    .soc-track {
+      height: 14px; background: #0a1520; border-radius: 3px;
+      overflow: hidden; border: 1px solid var(--border);
+      position: relative; margin: 4px 0;
+    }
+    .soc-fill {
+      height: 100%; border-radius: 3px;
+      background: linear-gradient(90deg, #005f73, #0096c7, #00b4d8, #48cae4);
+      transition: width 0.4s ease;
+    }
+    .soc-label {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; color: #fff; font-weight: bold;
+    }
+
+    /* ─── Pricing ───────────────────────────────────────────── */
+    .pricing-block { padding: 8px 12px; }
+    .price-badge {
+      text-align: center; padding: 8px;
+      border-radius: 4px; font-size: 13px;
+      font-family: var(--font-ui); font-weight: 700;
+      letter-spacing: 1px; margin: 4px 0;
+      transition: all 0.3s;
+    }
+    .price-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+    .price-cell { text-align: center; background: var(--surface2);
+                  padding: 4px; border-radius: 3px; }
+    .price-cell .pv { font-size: 13px; color: var(--cyan); font-weight: bold; }
+    .price-cell .pl { font-size: 8px; color: var(--dim); letter-spacing: 1px; }
+    .ev-pill {
+      display: inline-block; padding: 2px 8px;
+      border-radius: 12px; font-size: 10px;
+      font-weight: bold; margin-top: 4px;
+    }
+
+    /* ─── Zone Cards ────────────────────────────────────────── */
+    .zone-card {
+      border-right: 1px solid var(--border);
+      padding: 8px 10px; overflow: hidden;
+      position: relative;
+    }
+    .zone-card:last-child { border-right: none; }
+    .zone-card::before {
+      content: ''; position: absolute;
+      top: 0; left: 0; right: 0; height: 2px;
+    }
+    .z-a::before { background: var(--cyan); }
+    .z-b::before { background: #b39ddb; }
+    .z-c::before { background: var(--orange); }
+
+    .zone-name {
+      font-family: var(--font-ui); font-size: 14px; font-weight: 700;
+      letter-spacing: 1px; margin-bottom: 6px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .z-a .zone-name { color: var(--cyan); }
+    .z-b .zone-name { color: #b39ddb; }
+    .z-c .zone-name { color: var(--orange); }
+
+    .zone-status-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      animation: statusGlow 1.5s ease-in-out infinite;
+    }
+    @keyframes statusGlow { 0%,100%{opacity:1} 50%{opacity:0.6} }
+    .status-critical { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .status-warning  { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+
+    .zone-mrow { display: flex; justify-content: space-between; align-items: center;
+                 margin-bottom: 3px; }
+    .zone-ml { font-size: 10px; color: var(--dim); }
+    .zone-mv { font-size: 11px; font-weight: bold; }
+
+    .load-bar { height: 5px; background: var(--border); border-radius: 3px; margin: 2px 0 5px; }
+    .load-fill { height: 5px; border-radius: 3px; transition: width 0.3s, background 0.3s; }
+    .load-ok   { background: var(--green); }
+    .load-warn { background: var(--amber); }
+    .load-crit { background: var(--red); }
+
+    .demand-stack {
+      display: flex; height: 10px; border-radius: 2px;
+      overflow: hidden; gap: 1px; margin: 3px 0;
+    }
+    .ds-r { background: #00acc1; }
+    .ds-i { background: #7c4dff; }
+    .ds-c { background: #ff6d00; }
+    .ds-e { background: #e91e63; }
+
+    .zone-imbalance {
+      font-size: 10px; margin-top: 4px;
+      padding: 2px 6px; border-radius: 2px;
+      display: inline-block;
+    }
+    .imb-ok   { color: var(--green); background: rgba(0,230,118,0.08); }
+    .imb-warn { color: var(--amber); background: rgba(255,179,0,0.08); }
+    .imb-crit { color: var(--red); background: rgba(255,23,68,0.1); }
+
+    /* ─── Alerts ────────────────────────────────────────────── */
+    .alerts-block { flex: 1; overflow-y: auto; }
+    .alert-item {
+      padding: 5px 10px 5px 14px;
+      margin: 2px 6px;
+      border-radius: 3px;
+      border-left: 3px solid;
+      font-size: 10px;
+      line-height: 1.4;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:none} }
+    .sev-CRITICAL { border-color: var(--red);    background: rgba(255,23,68,0.06); }
+    .sev-MAJOR    { border-color: var(--orange);  background: rgba(255,109,0,0.06); }
+    .sev-WARNING  { border-color: var(--amber);   background: rgba(255,179,0,0.06); }
+    .sev-INFO     { border-color: var(--blue);    background: rgba(68,138,255,0.06); }
+    .sev-MINOR    { border-color: var(--dim);     background: rgba(74,98,120,0.06); }
+    .alert-meta { color: var(--dim); font-size: 9px; margin-bottom: 1px; }
+
+    /* ─── Forecast ──────────────────────────────────────────── */
+    .fc-block { padding: 6px 12px; }
+    .fc-row { display: flex; justify-content: space-between; font-size: 10px;
+              margin-bottom: 3px; align-items: center; }
+    .fc-lbl { color: var(--dim); }
+    .fc-val { font-weight: bold; }
+
+    /* ─── Inter-zone flows ──────────────────────────────────── */
+    .flow-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 3px 12px; font-size: 10px;
+      border-bottom: 1px solid var(--border2);
+    }
+    .flow-arrow { font-size: 14px; }
+
+    /* ─── Fault injection ───────────────────────────────────── */
+    .fault-block { padding: 6px 12px; }
+    .fault-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .btn-fault, .btn-restore {
+      padding: 5px 6px; font-size: 9px; font-family: var(--font-mono);
+      border-radius: 3px; cursor: pointer; text-align: center;
+      transition: all 0.2s; letter-spacing: 1px;
+    }
+    .btn-fault {
+      background: rgba(255,23,68,0.06);
+      border: 1px solid rgba(255,23,68,0.4);
+      color: var(--red);
+    }
+    .btn-fault:hover { background: rgba(255,23,68,0.15); border-color: var(--red); }
+    .btn-restore {
+      background: rgba(0,230,118,0.06);
+      border: 1px solid rgba(0,230,118,0.4);
+      color: var(--green);
+    }
+    .btn-restore:hover { background: rgba(0,230,118,0.15); border-color: var(--green); }
+
+    /* ─── Heal log ──────────────────────────────────────────── */
+    .heal-item {
+      font-size: 9px; padding: 3px 12px;
+      border-bottom: 1px solid var(--border2);
+      color: var(--cyan);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* ─── SVG Topology ──────────────────────────────────────── */
+    #topo { width: 100%; height: 100%; }
+    .flow-anim { stroke-dasharray: 10 6; animation: flowFwd 1.2s linear infinite; }
+    .flow-rev  { stroke-dasharray: 10 6; animation: flowRev 1.2s linear infinite; }
+    .flow-idle { stroke-dasharray: 4 4; opacity: 0.3; }
+    @keyframes flowFwd { to { stroke-dashoffset: -32; } }
+    @keyframes flowRev { to { stroke-dashoffset:  32; } }
+
+    /* ─── Active faults ─────────────────────────────────────── */
+    .fault-item { font-size: 10px; padding: 3px 12px; color: var(--red);
+                  border-bottom: 1px solid var(--border2); }
+
+    /* ─── Scrollbar ─────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══════════════════════════════════════════════ -->
+<header>
+  <div class="logo-block">
+    <div class="logo-icon">⚡</div>
+    <div>
+      <div class="logo-text">TNEB SMART GRID</div>
+      <div class="logo-sub">AUTONOMOUS AI DISPATCH — COIMBATORE</div>
+    </div>
+  </div>
+
+  <div class="hdr-sep"></div>
+
+  <div class="hdr-stat">
+    <div class="hdr-val" id="hdr-time" style="color:var(--cyan)">--:--:--</div>
+    <div class="hdr-lbl">SIM TIME</div>
+  </div>
+  <div class="hdr-sep"></div>
+  <div class="hdr-stat">
+    <div class="hdr-val" id="hdr-freq" style="color:var(--green)">50.000</div>
+    <div class="hdr-lbl">FREQ Hz</div>
+  </div>
+  <div class="hdr-sep"></div>
+  <div class="hdr-stat">
+    <div class="hdr-val" id="hdr-gen" style="color:var(--amber)">---</div>
+    <div class="hdr-lbl">GEN MW</div>
+  </div>
+  <div class="hdr-sep"></div>
+  <div class="hdr-stat">
+    <div class="hdr-val" id="hdr-dem" style="color:var(--orange)">---</div>
+    <div class="hdr-lbl">DEMAND MW</div>
+  </div>
+  <div class="hdr-sep"></div>
+  <div class="hdr-stat">
+    <div class="hdr-val" id="hdr-ren" style="color:var(--green)">--</div>
+    <div class="hdr-lbl">RENEW %</div>
+  </div>
+  <div class="hdr-sep"></div>
+  <div class="hdr-stat">
+    <div class="hdr-val" id="hdr-tick" style="color:var(--dim)">0</div>
+    <div class="hdr-lbl">TICK</div>
+  </div>
+
+  <div class="hdr-right">
+    <div style="text-align:right">
+      <div style="font-size:9px;color:var(--dim);">LOOP LATENCY</div>
+      <div id="hdr-loop" style="font-size:12px;color:var(--teal)">-- ms</div>
+    </div>
+    <div class="live-badge" id="live-badge">
+      <div class="live-dot" id="live-dot"></div>
+      <span id="live-txt">CONNECTING</span>
+    </div>
+  </div>
+</header>
+
+<!-- ═══ MAIN ══════════════════════════════════════════════════ -->
+<div class="main">
+
+  <!-- ─── LEFT PANEL ─────────────────────────────────────── -->
+  <div class="panel-left">
+
+    <!-- Frequency -->
+    <div class="sec-hdr">GRID FREQUENCY</div>
+    <div class="freq-block">
+      <div class="freq-big freq-ok" id="freq-big">50.000</div>
+      <div class="freq-sub">Hz — IEC 60255-181 NOMINAL: 49.5–50.5 Hz</div>
+      <div class="freq-track">
+        <div class="freq-needle" id="freq-needle" style="left:50%"></div>
+      </div>
+      <div class="freq-scale">
+        <span>49.0</span><span>49.5</span><span>50.0</span><span>50.5</span><span>51.0</span>
+      </div>
+      <div class="rocof-val" id="rocof-val">RoCoF: 0.0000 Hz/s — SWING EQ: Δf=(Pgen-Pload)·f₀/2HS</div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-cell">
+        <div class="kpi-v" id="kpi-gen">---</div>
+        <div class="kpi-u">MW</div>
+        <div class="kpi-l">TOTAL GENERATION</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-v" id="kpi-dem" style="color:var(--orange)">---</div>
+        <div class="kpi-u">MW</div>
+        <div class="kpi-l">TOTAL DEMAND</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-v" id="kpi-loss" style="color:var(--red)">---</div>
+        <div class="kpi-u">MW</div>
+        <div class="kpi-l">I²R JOULE LOSS</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-v" id="kpi-anom" style="color:var(--amber)">0</div>
+        <div class="kpi-u">EVENTS</div>
+        <div class="kpi-l">ANOMALIES</div>
+      </div>
+    </div>
+
+    <!-- BESS -->
+    <div class="sec-hdr">BESS — ZONE A COMMUNITY BATTERY</div>
+    <div class="bess-block">
+      <div class="soc-track">
+        <div class="soc-fill" id="soc-fill" style="width:45%"></div>
+        <div class="soc-label" id="soc-label">45%</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--dim);margin-top:2px;">
+        <span>SoC 10%</span>
+        <span id="bess-action" style="color:var(--teal)">STANDBY</span>
+        <span>SoC 90%</span>
+      </div>
+      <div style="font-size:9px;color:var(--dim);margin-top:3px;">
+        P<sub>max</sub>=5MW | E<sub>cap</sub>=10MWh | η=0.92 round-trip
+      </div>
+    </div>
+
+    <!-- External Dispatch -->
+    <div class="sec-hdr">EXTERNAL GENERATION — MERIT ORDER</div>
+    <div class="dispatch-block">
+      <div class="gen-strip" id="gen-strip">
+        <div class="gen-seg" id="gs-coal1" style="background:#c47300;width:40%;color:#000">COAL1</div>
+        <div class="gen-seg" id="gs-coal2" style="background:#a05e00;width:25%;color:#000">COAL2</div>
+        <div class="gen-seg" id="gs-solar" style="background:#ffd600;width:20%;color:#000">SOLAR</div>
+        <div class="gen-seg" id="gs-wind"  style="background:#00c853;width:15%;color:#000">WIND</div>
+      </div>
+      <div class="gen-leg">
+        <div class="gen-leg-item"><div class="dot" style="background:#c47300"></div><span id="leg-coal1">COAL1 (₹3.8): ---MW</span></div>
+        <div class="gen-leg-item"><div class="dot" style="background:#a05e00"></div><span id="leg-coal2">COAL2 (₹4.2): ---MW</span></div>
+        <div class="gen-leg-item"><div class="dot" style="background:#ffd600"></div><span id="leg-solar">SOLAR (₹0.0): ---MW</span></div>
+        <div class="gen-leg-item"><div class="dot" style="background:#00c853"></div><span id="leg-wind">WIND  (₹0.5): ---MW</span></div>
+      </div>
+      <div style="font-size:9px;color:var(--dim);margin-top:4px;">
+        Dispatch: renewable-first → merit-order coal | 5% spinning reserve
+      </div>
+    </div>
+
+    <!-- Pricing -->
+    <div class="sec-hdr">DYNAMIC PRICING ENGINE</div>
+    <div class="pricing-block">
+      <div class="price-badge" id="price-badge">NORMAL — ₹5.00/kWh</div>
+      <div class="price-grid">
+        <div class="price-cell"><div class="pv" id="p-res">₹4.50</div><div class="pl">RESIDENTIAL</div></div>
+        <div class="price-cell"><div class="pv" id="p-ev">₹5.00</div><div class="pl">EV CHARGING</div></div>
+        <div class="price-cell"><div class="pv" id="p-ind">₹5.75</div><div class="pl">INDUSTRIAL</div></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+        <span style="font-size:9px;color:var(--dim);">Carbon: <span id="p-carbon">--</span> gCO₂/kWh</span>
+        <span class="ev-pill" id="ev-pill" style="background:rgba(0,230,118,0.1);color:var(--green)">EV: NORMAL</span>
+      </div>
+      <div id="p-rec" style="font-size:9px;color:var(--dim);margin-top:4px;font-style:italic">—</div>
+    </div>
+
+  </div>
+
+  <!-- ─── CENTER ──────────────────────────────────────────── -->
+  <div class="center">
+
+    <!-- SVG Topology -->
+    <div class="topo-area">
+      <svg id="topo" viewBox="0 0 820 330" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <filter id="glow-c">
+            <feGaussianBlur stdDeviation="3" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glow-s">
+            <feGaussianBlur stdDeviation="1.5" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <radialGradient id="hv-grad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#003d5c"/>
+            <stop offset="100%" stop-color="#001220"/>
+          </radialGradient>
+          <marker id="arrowC" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+            <polygon points="0,1 8,4 0,7" fill="rgba(0,212,245,0.7)"/>
+          </marker>
+        </defs>
+
+        <!-- Grid background -->
+        <rect width="820" height="330" fill="#040a12"/>
+        <g stroke="#0d2035" stroke-width="0.5">
+          <line x1="0" y1="82" x2="820" y2="82"/>
+          <line x1="0" y1="165" x2="820" y2="165"/>
+          <line x1="0" y1="248" x2="820" y2="248"/>
+          <line x1="205" y1="0" x2="205" y2="330"/>
+          <line x1="410" y1="0" x2="410" y2="330"/>
+          <line x1="615" y1="0" x2="615" y2="330"/>
+        </g>
+
+        <!-- ── TRANSMISSION LINES (drawn below nodes) ── -->
+
+        <!-- 400 kV: Coal → HV_BUS (thick amber lines) -->
+        <line id="tl-coal1" x1="148" y1="65"  x2="385" y2="160" stroke="#c47300" stroke-width="3.5" class="flow-anim"/>
+        <line id="tl-coal2" x1="148" y1="125" x2="385" y2="168" stroke="#a05e00" stroke-width="3.5" class="flow-anim"/>
+
+        <!-- 220 kV: Solar/Wind → HV_BUS (yellow/green) -->
+        <line id="tl-solar" x1="148" y1="205" x2="385" y2="176" stroke="#cdb700" stroke-width="2.5" class="flow-anim"/>
+        <line id="tl-wind"  x1="148" y1="270" x2="385" y2="180" stroke="#00a844" stroke-width="2.5" class="flow-anim"/>
+
+        <!-- 110 kV: HV → Zone subs (zone-colored) -->
+        <line id="tl-hv-a"  x1="420" y1="155" x2="558" y2="82"  stroke="#00d4f5" stroke-width="3" class="flow-anim"/>
+        <line id="tl-hv-b"  x1="420" y1="168" x2="558" y2="185" stroke="#9c7bea" stroke-width="3" class="flow-anim"/>
+        <line id="tl-hv-c"  x1="420" y1="178" x2="558" y2="285" stroke="#ff6d00" stroke-width="3" class="flow-anim"/>
+
+        <!-- 33 kV: inter-zone tie lines (dashed teal) -->
+        <line id="tl-ab"    x1="572" y1="105" x2="572" y2="163" stroke="#00bfa5" stroke-width="1.8" stroke-dasharray="8 4" opacity="0.6"/>
+        <line id="tl-bc"    x1="572" y1="207" x2="572" y2="263" stroke="#00bfa5" stroke-width="1.8" stroke-dasharray="8 4" opacity="0.6"/>
+        <line id="tl-ac"    x1="584" y1="100" x2="584" y2="270" stroke="#00bfa5" stroke-width="1.5" stroke-dasharray="5 6" opacity="0.4"/>
+
+        <!-- Line loading labels -->
+        <text id="ll-coal1" x="255" y="99"  font-size="9" fill="#c47300" text-anchor="middle">---%</text>
+        <text id="ll-coal2" x="255" y="138" font-size="9" fill="#a05e00" text-anchor="middle">---%</text>
+        <text id="ll-solar" x="255" y="188" font-size="9" fill="#cdb700" text-anchor="middle">---%</text>
+        <text id="ll-wind"  x="255" y="230" font-size="9" fill="#00a844" text-anchor="middle">---%</text>
+        <text id="ll-hva"   x="484" y="108" font-size="9" fill="#00d4f5" text-anchor="middle">---%</text>
+        <text id="ll-hvb"   x="484" y="173" font-size="9" fill="#9c7bea" text-anchor="middle">---%</text>
+        <text id="ll-hvc"   x="484" y="242" font-size="9" fill="#ff6d00" text-anchor="middle">---%</text>
+
+        <!-- ── EXTERNAL PLANT NODES ── -->
+
+        <!-- COAL 1 — Mettupalayam 300MW -->
+        <rect x="22" y="42" width="124" height="48" rx="4" fill="#0e0900" stroke="#c47300" stroke-width="1.5"/>
+        <text x="84" y="57"  fill="#c47300" font-size="9"  text-anchor="middle" font-weight="bold" font-family="Rajdhani,sans-serif">COAL PLANT 1</text>
+        <text x="84" y="70"  fill="#857060" font-size="8"  text-anchor="middle">Mettupalayam · 400kV</text>
+        <text x="84" y="84"  fill="#c47300" font-size="11" text-anchor="middle" id="ext-c1-mw">300 MW</text>
+
+        <!-- COAL 2 — Gobichettipalayam 200MW -->
+        <rect x="22" y="102" width="124" height="48" rx="4" fill="#0e0700" stroke="#a05e00" stroke-width="1.5"/>
+        <text x="84" y="117" fill="#a05e00" font-size="9"  text-anchor="middle" font-weight="bold" font-family="Rajdhani,sans-serif">COAL PLANT 2</text>
+        <text x="84" y="130" fill="#7a5030" font-size="8"  text-anchor="middle">Gobichettipalayam · 400kV</text>
+        <text x="84" y="144" fill="#a05e00" font-size="11" text-anchor="middle" id="ext-c2-mw">200 MW</text>
+
+        <!-- SOLAR FARM — Palladam 150MW -->
+        <rect x="22" y="182" width="124" height="48" rx="4" fill="#100e00" stroke="#cdb700" stroke-width="1.5"/>
+        <text x="84" y="197" fill="#cdb700" font-size="9"  text-anchor="middle" font-weight="bold" font-family="Rajdhani,sans-serif">☀ SOLAR FARM</text>
+        <text x="84" y="210" fill="#8a7a00" font-size="8"  text-anchor="middle">Palladam Solar Park · 220kV</text>
+        <text x="84" y="224" fill="#cdb700" font-size="11" text-anchor="middle" id="ext-sol-mw">150 MW</text>
+
+        <!-- WIND FARM — Udumalpet 120MW -->
+        <rect x="22" y="248" width="124" height="48" rx="4" fill="#001a0a" stroke="#00a844" stroke-width="1.5"/>
+        <text x="84" y="263" fill="#00a844" font-size="9"  text-anchor="middle" font-weight="bold" font-family="Rajdhani,sans-serif">⟂ WIND FARM</text>
+        <text x="84" y="276" fill="#005c28" font-size="8"  text-anchor="middle">Udumalpet Ridge · 220kV</text>
+        <text x="84" y="290" fill="#00a844" font-size="11" text-anchor="middle" id="ext-wnd-mw">120 MW</text>
+
+        <!-- ── HV BUS MAIN — 400kV central node ── -->
+        <circle cx="402" cy="168" r="34" fill="url(#hv-grad)" stroke="#00d4f5" stroke-width="2" filter="url(#glow-c)"/>
+        <circle cx="402" cy="168" r="28" fill="none" stroke="rgba(0,212,245,0.2)" stroke-width="1"/>
+        <text x="402" y="161" fill="#00d4f5" font-size="9"  text-anchor="middle" font-weight="bold" font-family="Rajdhani,sans-serif">HV BUS MAIN</text>
+        <text x="402" y="173" fill="#006880" font-size="8"  text-anchor="middle">400 kV · 900 MW cap</text>
+        <text x="402" y="185" fill="#00bfa5" font-size="10" text-anchor="middle" id="hv-mw">--- MW</text>
+
+        <!-- ── ZONE A SUBSTATION — 110kV ── -->
+        <rect x="558" y="58" width="118" height="56" rx="4" fill="#001520" stroke="#00d4f5" stroke-width="2" filter="url(#glow-s)"/>
+        <circle id="z-a-dot" cx="662" cy="66" r="6" fill="#00e676" filter="url(#glow-s)"/>
+        <text x="617" y="76" fill="#00d4f5" font-size="11" text-anchor="middle" font-weight="bold" font-family="Rajdhani,sans-serif">ZONE A — SUB_A</text>
+        <text x="617" y="87" fill="#004a60" font-size="7.5" text-anchor="middle">Peelamedu Residential · 110kV</text>
+        <text x="617" y="101" fill="#00d4f5" font-size="11" text-anchor="middle" id="za-mw">-- MW</text>
+        <text x="617" y="112" fill="#007060" font-size="9"  text-anchor="middle" id="za-gen">☀ --MW  🔋 --MW</text>
+
+        <!-- ── ZONE B SUBSTATION — 110kV ── -->
+        <rect x="558" y="160" width="118" height="56" rx="4" fill="#0a001a" stroke="#9c7bea" stroke-width="2" filter="url(#glow-s)"/>
+        <circle id="z-b-dot" cx="662" cy="168" r="6" fill="#00e676" filter="url(#glow-s)"/>
+        <text x="617" y="178" fill="#9c7bea" font-size="11" text-anchor="middle" font-weight="bold" font-family="Rajdhani,sans-serif">ZONE B — SUB_B</text>
+        <text x="617" y="189" fill="#3a0060" font-size="7.5" text-anchor="middle">SIDCO Industrial · 110kV</text>
+        <text x="617" y="203" fill="#9c7bea" font-size="11" text-anchor="middle" id="zb-mw">-- MW</text>
+        <text x="617" y="214" fill="#5a3070" font-size="9"  text-anchor="middle" id="zb-gen">☀ --MW  ⟂ --MW</text>
+
+        <!-- ── ZONE C SUBSTATION — 110kV ── -->
+        <rect x="558" y="262" width="118" height="56" rx="4" fill="#1a0800" stroke="#ff6d00" stroke-width="2" filter="url(#glow-s)"/>
+        <circle id="z-c-dot" cx="662" cy="270" r="6" fill="#00e676" filter="url(#glow-s)"/>
+        <text x="617" y="280" fill="#ff6d00" font-size="11" text-anchor="middle" font-weight="bold" font-family="Rajdhani,sans-serif">ZONE C — SUB_C</text>
+        <text x="617" y="291" fill="#5a2a00" font-size="7.5" text-anchor="middle">RS Puram Commercial · 110kV</text>
+        <text x="617" y="305" fill="#ff6d00" font-size="11" text-anchor="middle" id="zc-mw">-- MW</text>
+        <text x="617" y="316" fill="#703020" font-size="9"  text-anchor="middle" id="zc-gen">☀ --MW</text>
+
+        <!-- Flow direction labels (inter-zone) -->
+        <text x="540" y="136" fill="#00bfa5" font-size="8" text-anchor="middle" id="iz-ab-lbl">A↔B</text>
+        <text x="540" y="238" fill="#00bfa5" font-size="8" text-anchor="middle" id="iz-bc-lbl">B↔C</text>
+        <text x="598" y="200" fill="#00bfa5" font-size="8" text-anchor="middle" id="iz-ac-lbl">A↔C</text>
+
+        <!-- Legend -->
+        <rect x="695" y="305" width="115" height="22" rx="2" fill="rgba(0,0,0,0.5)"/>
+        <text x="700" y="315" fill="#4a6278" font-size="7.5">── 400kV  ─ 220kV  - 110kV  ··· 33kV</text>
+        <text x="700" y="324" fill="#4a6278" font-size="7.5">Animated dashes = active power flow</text>
+      </svg>
+    </div>
+
+    <!-- Zone detail cards -->
+    <div class="zones-row">
+
+      <!-- ZONE A -->
+      <div class="zone-card z-a" style="background:#030d14">
+        <div class="zone-name">
+          <div class="zone-status-dot" id="zdot-a"></div>
+          ZONE A — PEELAMEDU RESIDENTIAL
+        </div>
+        <div class="zone-mrow"><span class="zone-ml">Total Demand</span>   <span class="zone-mv" id="zav-demand">-- MW</span></div>
+        <div class="zone-mrow"><span class="zone-ml">Local Gen (Solar+BESS)</span> <span class="zone-mv" style="color:#cdb700" id="zav-gen">-- MW</span></div>
+        <div class="zone-mrow"><span class="zone-ml">Grid Import (HV Feeder)</span><span class="zone-mv" style="color:var(--cyan)" id="zav-import">-- MW</span></div>
+        <div class="zone-mrow"><span class="zone-ml">BESS Net</span>        <span class="zone-mv" style="color:var(--teal)" id="zav-bess">-- MW</span></div>
+        <div class="zone-mrow"><span class="zone-ml">Voltage</span>         <span class="zone-mv" id="zav-volt">1.000 pu</span></div>
+        <div style="font-size:9px;color:var(--dim);margin-top:2px">Feeder Loading</div>
+        <div class="load-bar"><div class="load-fill load-ok" id="zab-bar" style="width:0%"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:9px">
+          <span id="zab-pct" style="color:var(--dim)">0%</span>
+          <span style="color:var(--dim)">max 120 MW</span>
+        </div>
+        <div style="font-size:9px;color:var(--dim);margin-top:4px">Demand Mix</div>
+        <div class="demand-stack" id="za-dmix">
+          <div class="ds-r" style="width:52%"></div>
+          <div class="ds-i" style="width:14%"></div>
+          <div class="ds-c" style="width:9%"></div>
+          <div class="ds-e" style="width:24%"></div>
+        </div>
+        <div style="font-size:8px;color:var(--dim);margin-top:2px">
+          <span style="color:#00acc1">■ Res</span>
+          <span style="color:#7c4dff"> ■ Ind</span>
+          <span style="color:#ff6d00"> ■ Com</span>
+          <span style="color:#e91e63"> ■ EV</span>
+        </div>
+        <div class="zone-imbalance imb-ok" id="za-imb">✓ BALANCED</div>
+      </div>
+
+      <!-- ZONE B -->
+      <div class="zone-card z-b" style="background:#080410">
+        <div class="zone-name">
+          <div class="zone-status-dot" id="zdot-b"></div>
+          ZONE B — SIDCO INDUSTRIAL ESTATE
+        </div>
+        <div class="zone-mrow"><span class="zone-ml">Total Demand</span>   <span class="zone-mv" id="zbv-demand">-- MW</span></div>
+        <div class="zone-mrow"><span class="zone-ml">Local Gen (Solar+Wind)</span><span class="zone-mv" style="color:#cdb700" id="zbv-gen">-- MW</span></div>
+        <div class="zone-mrow"><span class="zone-ml">Grid Import (HV Feeder)</span><span class="zone-mv" style="color:#9c7bea" id="zbv-import">-- MW</span></div>
+        <div class="zone-mrow"><span class="zone-ml">Voltage</span>         <span class="zone-mv" id="zbv-volt">1.000 pu</span></div>
+        <div style="font-size:9px;color:var(--dim);margin-top:2px">Feeder Loading</div>
+        <div class="load-bar"><div class="load-fill load-ok" id="zbb-bar" style="width:0%"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:9px">
+          <span id="zbb-pct" style="color:var(--dim)">0%</span>
+          <span style="color:var(--dim)">max 200 MW</span>
+        </div>
+        <div style="font-size:9px;color:var(--dim);margin-top:4px">Demand Mix</div>
+        <div class="demand-stack" id="zb-dmix">
+          <div class="ds-r" style="width:5%"></div>
+          <div class="ds-i" style="width:87%"></div>
+          <div class="ds-c" style="width:3%"></div>
+          <div class="ds-e" style="width:4%"></div>
+        </div>
+        <div style="font-size:8px;color:var(--dim);margin-top:2px">
+          <span style="color:#00acc1">■ Res</span>
+          <span style="color:#7c4dff"> ■ Ind (dominates)</span>
+          <span style="color:#e91e63"> ■ EV</span>
+        </div>
+        <div class="zone-imbalance imb-ok" id="zb-imb">✓ BALANCED</div>
+      </div>
+
+      <!-- ZONE C -->
+      <div class="zone-card z-c" style="background:#100600">
+        <div class="zone-name">
+          <div class="zone-status-dot" id="zdot-c"></div>
+          ZONE C — RS PURAM COMMERCIAL
+        </div>
+        <div class="zone-mrow"><span class="zone-ml">Total Demand</span>   <span class="zone-mv" id="zcv-demand">-- MW</span></div>
+        <div class="zone-mrow"><span class="zone-ml">Local Gen (Solar)</span><span class="zone-mv" style="color:#cdb700" id="zcv-gen">-- MW</span></div>
+        <div class="zone-mrow"><span class="zone-ml">Grid Import (HV Feeder)</span><span class="zone-mv" style="color:var(--orange)" id="zcv-import">-- MW</span></div>
+        <div class="zone-mrow"><span class="zone-ml">Voltage</span>         <span class="zone-mv" id="zcv-volt">1.000 pu</span></div>
+        <div style="font-size:9px;color:var(--dim);margin-top:2px">Feeder Loading</div>
+        <div class="load-bar"><div class="load-fill load-ok" id="zcb-bar" style="width:0%"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:9px">
+          <span id="zcb-pct" style="color:var(--dim)">0%</span>
+          <span style="color:var(--dim)">max 150 MW</span>
+        </div>
+        <div style="font-size:9px;color:var(--dim);margin-top:4px">Demand Mix</div>
+        <div class="demand-stack" id="zc-dmix">
+          <div class="ds-r" style="width:22%"></div>
+          <div class="ds-i" style="width:19%"></div>
+          <div class="ds-c" style="width:43%"></div>
+          <div class="ds-e" style="width:14%"></div>
+        </div>
+        <div style="font-size:8px;color:var(--dim);margin-top:2px">
+          <span style="color:#00acc1">■ Res</span>
+          <span style="color:#7c4dff"> ■ Ind</span>
+          <span style="color:#ff6d00"> ■ Com (dominates)</span>
+          <span style="color:#e91e63"> ■ EV</span>
+        </div>
+        <div class="zone-imbalance imb-ok" id="zc-imb">✓ BALANCED</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── RIGHT PANEL ─────────────────────────────────────── -->
+  <div class="panel-right">
+
+    <!-- Alert feed -->
+    <div class="sec-hdr">ANOMALY &amp; EVENT FEED</div>
+    <div class="alerts-block" id="alert-feed">
+      <div style="padding:12px;color:var(--dim);font-size:10px">Awaiting grid data…</div>
+    </div>
+
+    <!-- AI Forecast -->
+    <div class="sec-hdr">AI FORECAST — HOLT DES (5s / 30s / 60s)</div>
+    <div class="fc-block">
+      <div class="fc-row"><span class="fc-lbl">System Demand 30s →</span><span class="fc-val" id="fc-sys">--- MW</span></div>
+      <div class="fc-row"><span class="fc-lbl">Frequency 5s →</span>    <span class="fc-val" id="fc-freq">50.000 Hz</span></div>
+      <div style="font-size:9px;color:var(--cyan);margin:5px 0 3px">Zone A</div>
+      <div class="fc-row"><span class="fc-lbl">  Demand 30s →</span>    <span class="fc-val" id="fca-d">--- MW</span></div>
+      <div class="fc-row"><span class="fc-lbl">  Solar 30s →</span>     <span class="fc-val" style="color:#cdb700" id="fca-s">--- MW</span></div>
+      <div class="fc-row"><span class="fc-lbl">  Import 30s →</span>    <span class="fc-val" id="fca-i">--- MW</span></div>
+      <div style="font-size:9px;color:#9c7bea;margin:5px 0 3px">Zone B</div>
+      <div class="fc-row"><span class="fc-lbl">  Demand 30s →</span>    <span class="fc-val" id="fcb-d">--- MW</span></div>
+      <div class="fc-row"><span class="fc-lbl">  Import 30s →</span>    <span class="fc-val" id="fcb-i">--- MW</span></div>
+      <div style="font-size:9px;color:var(--orange);margin:5px 0 3px">Zone C</div>
+      <div class="fc-row"><span class="fc-lbl">  Demand 30s →</span>    <span class="fc-val" id="fcc-d">--- MW</span></div>
+    </div>
+
+    <!-- Inter-zone flows -->
+    <div class="sec-hdr">INTER-ZONE POWER FLOWS (33 kV TIE LINES)</div>
+    <div class="flow-row">
+      <span style="color:var(--teal)">TL_SUBA_SUBB</span>
+      <span class="flow-arrow" id="iz-ab-arr">—</span>
+      <span id="iz-ab" style="font-weight:bold">0 MW</span>
+    </div>
+    <div class="flow-row">
+      <span style="color:var(--teal)">TL_SUBB_SUBC</span>
+      <span class="flow-arrow" id="iz-bc-arr">—</span>
+      <span id="iz-bc" style="font-weight:bold">0 MW</span>
+    </div>
+    <div class="flow-row">
+      <span style="color:var(--teal)">TL_SUBA_SUBC</span>
+      <span class="flow-arrow" id="iz-ac-arr">—</span>
+      <span id="iz-ac" style="font-weight:bold">0 MW</span>
+    </div>
+    <div style="padding:4px 12px;font-size:9px;color:var(--dim)">
+      Loss: P²·R·L/V² (I²R) | Prefer high-V, short, low-R paths
+    </div>
+
+    <!-- Fault injection -->
+    <div class="sec-hdr">⚠ FAULT INJECTION — DEMO CONTROLS</div>
+    <div class="fault-block">
+      <div class="fault-btns">
+        <button class="btn-fault" onclick="fi('TL_HV_SUBA')">FAULT<br>HV → Zone A</button>
+        <button class="btn-fault" onclick="fi('TL_HV_SUBB')">FAULT<br>HV → Zone B</button>
+        <button class="btn-fault" onclick="fi('TL_HV_SUBC')">FAULT<br>HV → Zone C</button>
+        <button class="btn-restore" onclick="ra()">↺ RESTORE<br>ALL LINES</button>
+      </div>
+      <div style="font-size:9px;color:var(--dim);margin-top:5px">
+        Self-healer auto-reroutes via BFS min-loss path within ≤5s
+      </div>
+    </div>
+
+    <!-- Active faults -->
+    <div class="sec-hdr">⚡ ACTIVE FAULTS</div>
+    <div id="fault-list" style="padding:4px 0">
+      <div style="padding:4px 12px;font-size:10px;color:var(--green)">✓ No active faults</div>
+    </div>
+
+    <!-- Self-heal log -->
+    <div class="sec-hdr">🔧 SELF-HEAL EVENT LOG</div>
+    <div id="heal-log" style="max-height:90px;overflow-y:auto">
+      <div style="padding:4px 12px;font-size:9px;color:var(--dim)">No heal events yet</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   TNEB Smart Grid SCADA — WebSocket client
+   Connects to FastAPI backend at ws://localhost:8000/ws/grid
+   Renders live grid state every 100ms tick
+═══════════════════════════════════════════════════════════════ */
+
+const WS_URL  = 'ws://localhost:8000/ws/grid';
+const API_URL = 'http://localhost:8000';
+
+let ws, reconnTimer;
+let healLog = [];
+
+// ── WebSocket lifecycle ─────────────────────────────────────
+function connect() {
+  try { ws = new WebSocket(WS_URL); } catch(e) { scheduleReconn(); return; }
+
+  ws.onopen = () => {
+    setLive(true);
+    clearTimeout(reconnTimer);
+    setInterval(() => { try { ws.send('ping'); } catch(e){} }, 20000);
+  };
+  ws.onclose = ws.onerror = () => { setLive(false); scheduleReconn(); };
+  ws.onmessage = (e) => {
+    try { render(JSON.parse(e.data)); } catch(err) { console.error(err); }
+  };
+}
+function scheduleReconn() { reconnTimer = setTimeout(connect, 2500); }
+
+function setLive(ok) {
+  const dot = q('live-dot'), txt = q('live-txt'), badge = q('live-badge');
+  dot.style.background = ok ? 'var(--green)' : 'var(--red)';
+  txt.textContent = ok ? 'LIVE' : 'RECONNECTING…';
+  badge.style.borderColor = ok ? 'rgba(0,230,118,0.3)' : 'rgba(255,23,68,0.3)';
+  badge.style.background  = ok ? 'rgba(0,230,118,0.08)' : 'rgba(255,23,68,0.08)';
+  badge.style.color = ok ? 'var(--green)' : 'var(--red)';
+}
+
+// ── Main render ─────────────────────────────────────────────
+function render(d) {
+  const sys = d.system || {};
+  const z   = d.zones  || {};
+  const pr  = d.pricing || {};
+  const fc  = d.forecast || {};
+  const ed  = d.ext_dispatch || {};
+  const ll  = d.line_loadings || {};
+  const izf = d.inter_zone_flows || {};
+
+  // Header
+  setText('hdr-time', d.sim_time   || '--:--:--');
+  setText('hdr-tick', d.tick       || 0);
+  setText('hdr-gen',  fmt1(sys.total_gen_MW));
+  setText('hdr-dem',  fmt1(sys.total_demand_MW));
+  setText('hdr-ren',  fmt1(sys.renewable_pct) + '%');
+  setText('hdr-loop', fmt1(d.loop_ms) + 'ms');
+
+  // Frequency
+  const fhz = sys.frequency_Hz || 50;
+  const fClass = fhz < 49.5 || fhz > 50.5 ? 'freq-crit' :
+                 fhz < 49.8 || fhz > 50.2 ? 'freq-warn' : 'freq-ok';
+  setClass('freq-big', 'freq-big ' + fClass);
+  setText('freq-big', fhz.toFixed(3));
+  setText('hdr-freq', fhz.toFixed(3));
+  // Needle: 49Hz→0%, 51Hz→100%
+  q('freq-needle').style.left = clamp((fhz - 49) / 2 * 100, 0, 100) + '%';
+  const rocof = sys.rocof || 0;
+  const rocofEl = q('rocof-val');
+  rocofEl.textContent = `RoCoF: ${rocof.toFixed(4)} Hz/s — SWING EQ: Δf=(Pgen-Pload)·f₀/(2·H·S_base)`;
+  rocofEl.className = 'rocof-val' + (Math.abs(rocof) > 0.5 ? ' rocof-crit' : Math.abs(rocof) > 0.3 ? ' rocof-warn' : '');
+
+  // KPIs
+  setText('kpi-gen',  fmt1(sys.total_gen_MW));
+  setText('kpi-dem',  fmt1(sys.total_demand_MW));
+  setText('kpi-loss', (sys.total_loss_MW || 0).toFixed(2));
+  setText('kpi-anom', sys.anomaly_count || 0);
+
+  // BESS
+  const soc = sys.bess_soc_pct || 0;
+  q('soc-fill').style.width = clamp(soc, 0, 100) + '%';
+  setText('soc-label', soc.toFixed(1) + '%');
+  const zA = z.A || {};
+  const bessNet = zA.bess_net_MW || 0;
+  setText('bess-action',
+    bessNet > 0.1 ? `DISCHARGING  ${bessNet.toFixed(1)} MW →` :
+    bessNet < -0.1 ? `← CHARGING  ${Math.abs(bessNet).toFixed(1)} MW` : 'STANDBY');
+  q('bess-action').style.color = bessNet > 0.1 ? 'var(--green)' : bessNet < -0.1 ? 'var(--cyan)' : 'var(--teal)';
+
+  // External dispatch bar
+  const c1 = ed.COAL_PLANT_EXT_01 || 0;
+  const c2 = ed.COAL_PLANT_EXT_02 || 0;
+  const sl = ed.SOLAR_FARM_EXT_01 || 0;
+  const wi = ed.WIND_FARM_EXT_01  || 0;
+  const tot = Math.max(c1+c2+sl+wi, 1);
+  setW('gs-coal1', c1/tot*100); setW('gs-coal2', c2/tot*100);
+  setW('gs-solar', sl/tot*100); setW('gs-wind',  wi/tot*100);
+  setText('leg-coal1', `COAL1 (₹3.8): ${c1.toFixed(0)}MW`);
+  setText('leg-coal2', `COAL2 (₹4.2): ${c2.toFixed(0)}MW`);
+  setText('leg-solar',  `SOLAR (₹0.0): ${sl.toFixed(0)}MW`);
+  setText('leg-wind',   `WIND  (₹0.5): ${wi.toFixed(0)}MW`);
+  setText('ext-c1-mw',  c1.toFixed(0)+' MW');
+  setText('ext-c2-mw',  c2.toFixed(0)+' MW');
+  setText('ext-sol-mw', sl.toFixed(0)+' MW');
+  setText('ext-wnd-mw', wi.toFixed(0)+' MW');
+  setText('hv-mw', fmt1(sys.total_gen_MW)+' MW');
+
+  // Pricing
+  const sig = pr.signal || 'NORMAL';
+  const pCol = {OVERSUPPLY:'#00e676',SURPLUS:'#64dd17',NORMAL:'#ffb300',TIGHT:'#ff6d00',CRITICAL:'#ff1744'};
+  const pBg  = {OVERSUPPLY:'rgba(0,230,118,0.08)',SURPLUS:'rgba(100,221,23,0.06)',
+                NORMAL:'rgba(255,179,0,0.08)',TIGHT:'rgba(255,109,0,0.08)',CRITICAL:'rgba(255,23,68,0.12)'};
+  const b = q('price-badge');
+  b.textContent = `${sig} — ₹${(pr.base||5).toFixed(2)}/kWh`;
+  b.style.color = pCol[sig]||'#ffb300';
+  b.style.borderColor = pCol[sig]||'#ffb300';
+  b.style.background = pBg[sig]||'rgba(255,179,0,0.08)';
+  b.style.border = '1px solid';
+  setText('p-res', `₹${(pr.residential||0).toFixed(2)}`);
+  setText('p-ev',  `₹${(pr.ev||0).toFixed(2)}`);
+  setText('p-ind', `₹${(pr.industrial||0).toFixed(2)}`);
+  setText('p-carbon', (pr.carbon_gco2_kwh||0).toFixed(0));
+  setText('p-rec', pr.recommendation || '—');
+  const evSig = sys.ev_signal || 'NORMAL';
+  const ep = q('ev-pill');
+  ep.textContent = 'EV: ' + evSig;
+  ep.style.background = evSig==='CHARGE_NOW' ? 'rgba(0,230,118,0.12)' : evSig==='DEFER' ? 'rgba(255,109,0,0.12)' : 'rgba(74,98,120,0.12)';
+  ep.style.color = evSig==='CHARGE_NOW' ? 'var(--green)' : evSig==='DEFER' ? 'var(--orange)' : 'var(--dim)';
+
+  // SVG line loading labels
+  setLL('ll-coal1', ll.TL_COAL1_HV);
+  setLL('ll-coal2', ll.TL_COAL2_HV);
+  setLL('ll-solar',  ll.TL_SOLAR_HV);
+  setLL('ll-wind',   ll.TL_WIND_HV);
+  setLL('ll-hva',   ll.TL_HV_SUBA);
+  setLL('ll-hvb',   ll.TL_HV_SUBB);
+  setLL('ll-hvc',   ll.TL_HV_SUBC);
+
+  // SVG fault highlighting
+  const faultIds = new Set((d.faults||[]).map(f=>f.line_id));
+  faultLine('tl-coal1', faultIds.has('TL_COAL1_HV'), '#c47300');
+  faultLine('tl-coal2', faultIds.has('TL_COAL2_HV'), '#a05e00');
+  faultLine('tl-solar',  faultIds.has('TL_SOLAR_HV'),  '#cdb700');
+  faultLine('tl-wind',   faultIds.has('TL_WIND_HV'),   '#00a844');
+  faultLine('tl-hv-a',  faultIds.has('TL_HV_SUBA'), '#00d4f5');
+  faultLine('tl-hv-b',  faultIds.has('TL_HV_SUBB'), '#9c7bea');
+  faultLine('tl-hv-c',  faultIds.has('TL_HV_SUBC'), '#ff6d00');
+
+  // SVG zone labels
+  const zZA = z.A||{}, zZB = z.B||{}, zZC = z.C||{};
+  setText('za-mw', fmt1(zZA.demand_MW)+' MW');
+  setText('zb-mw', fmt1(zZB.demand_MW)+' MW');
+  setText('zc-mw', fmt1(zZC.demand_MW)+' MW');
+  const zgA = zZA.gen_breakdown||{}, zgB = zZB.gen_breakdown||{}, zgC = zZC.gen_breakdown||{};
+  setText('za-gen', `☀ ${fmt1(zgA.solar)}MW  🔋 ${fmt1(zZA.bess_net_MW)}MW`);
+  setText('zb-gen', `☀ ${fmt1(zgB.solar)}MW  ⟂ ${fmt1(zgB.wind)}MW`);
+  setText('zc-gen', `☀ ${fmt1(zgC.solar)}MW`);
+  statusDot('z-a-dot', zZA);
+  statusDot('z-b-dot', zZB);
+  statusDot('z-c-dot', zZC);
+
+  // Zone detail cards
+  updateZone('a', zZA, 120);
+  updateZone('b', zZB, 200);
+  updateZone('c', zZC, 150);
+
+  // Alerts
+  renderAlerts(d.alerts||[]);
+
+  // Forecast
+  const fcsys = fc.system || {};
+  const fcZ   = fc.zones  || {};
+  setText('fc-sys',  (fcsys.total_demand?.['30s']||0).toFixed(1)+' MW');
+  setText('fc-freq', (fcsys.frequency_5s||50).toFixed(3)+' Hz');
+  setText('fca-d', (fcZ.A?.demand?.total?.['30s']||0).toFixed(1)+' MW');
+  setText('fca-s', (fcZ.A?.gen?.solar?.['30s']||0).toFixed(1)+' MW');
+  setText('fca-i', (fcZ.A?.net_import?.['30s']||0).toFixed(1)+' MW');
+  setText('fcb-d', (fcZ.B?.demand?.total?.['30s']||0).toFixed(1)+' MW');
+  setText('fcb-i', (fcZ.B?.net_import?.['30s']||0).toFixed(1)+' MW');
+  setText('fcc-d', (fcZ.C?.demand?.total?.['30s']||0).toFixed(1)+' MW');
+
+  // Inter-zone flows
+  renderFlow('iz-ab', 'iz-ab-arr', 'iz-ab-lbl', izf.TL_SUBA_SUBB, 'A', 'B');
+  renderFlow('iz-bc', 'iz-bc-arr', 'iz-bc-lbl', izf.TL_SUBB_SUBC, 'B', 'C');
+  renderFlow('iz-ac', 'iz-ac-arr', 'iz-ac-lbl', izf.TL_SUBA_SUBC, 'A', 'C');
+
+  // Active faults
+  const faultList = d.faults || [];
+  q('fault-list').innerHTML = faultList.length === 0
+    ? '<div style="padding:4px 12px;font-size:10px;color:var(--green)">✓ No active faults</div>'
+    : faultList.map(f => `
+        <div class="fault-item">
+          ⚡ ${f.line_id} — ${f.fault_type}
+          <span style="color:var(--dim)"> | zones: ${(f.affected_zones||[]).join(',')} | ${((f.age_ms||0)/1000).toFixed(1)}s</span>
+        </div>`).join('');
+}
+
+function updateZone(id, data, maxFeed) {
+  if (!data) return;
+  const dd = data.demand_breakdown || {};
+  const tot = Math.max(data.demand_MW || 1, 1);
+
+  setText(`z${id}v-demand`, fmt2(data.demand_MW)  +' MW');
+  setText(`z${id}v-gen`,    fmt2(data.local_gen_MW)+' MW');
+  setText(`z${id}v-import`, fmt2(data.grid_import_MW)+' MW');
+  if (id === 'a') setText('zav-bess', fmt2(data.bess_net_MW)+' MW');
+
+  const vpu = data.voltage_pu || 1.0;
+  const vEl = q(`z${id}v-volt`);
+  vEl.textContent = vpu.toFixed(3)+' pu';
+  vEl.style.color = vpu < 0.90 ? 'var(--red)' : vpu < 0.94 ? 'var(--orange)' : 'var(--green)';
+
+  const load = data.feeder_loading_pct || 0;
+  const barEl = q(`z${id}b-bar`);
+  barEl.style.width = clamp(load, 0, 100)+'%';
+  barEl.className = 'load-fill ' + (load>95?'load-crit':load>80?'load-warn':'load-ok');
+  setText(`z${id}b-pct`, load.toFixed(1)+'%');
+
+  // Demand mix
+  const dmix = q(`z${id}-dmix`);
+  if (dmix) {
+    const r = (dd.residential||0)/tot*100;
+    const i = (dd.industrial||0)/tot*100;
+    const c = (dd.commercial||0)/tot*100;
+    const e = (dd.ev||0)/tot*100;
+    dmix.innerHTML = `
+      <div class="ds-r" style="width:${r.toFixed(1)}%"></div>
+      <div class="ds-i" style="width:${i.toFixed(1)}%"></div>
+      <div class="ds-c" style="width:${c.toFixed(1)}%"></div>
+      <div class="ds-e" style="width:${e.toFixed(1)}%"></div>`;
+  }
+
+  // Status dot
+  const dot = q(`zdot-${id}`);
+  const shed = data.shed_MW > 0.5;
+  const overload = load > 95;
+  dot.className = 'zone-status-dot' + (shed||overload?' status-critical':load>80?' status-warning':'');
+  dot.style.boxShadow = shed||overload ? '0 0 8px var(--red)' : load>80 ? '0 0 6px var(--amber)' : '0 0 6px var(--green)';
+
+  // Imbalance
+  const imb = data.net_imbalance_MW || 0;
+  const shed2 = data.shed_MW || 0;
+  const imbEl = q(`z${id}-imb`);
+  if (shed2 > 0.5) {
+    imbEl.textContent = `⛔ LOAD SHED ${shed2.toFixed(1)}MW`;
+    imbEl.className = 'zone-imbalance imb-crit';
+  } else if (Math.abs(imb) > 1.0) {
+    imbEl.textContent = `Δ ${imb>0?'+':''}${imb.toFixed(1)}MW imbalance`;
+    imbEl.className = 'zone-imbalance imb-warn';
+  } else {
+    imbEl.textContent = '✓ BALANCED';
+    imbEl.className = 'zone-imbalance imb-ok';
+  }
+}
+
+function renderAlerts(alerts) {
+  if (!alerts || alerts.length === 0) return;
+  const feed = q('alert-feed');
+  const lastSig = feed.dataset.lastSig;
+  const sig = alerts[0]?.severity + alerts[0]?.message;
+  if (sig === lastSig) return; // debounce identical alerts
+  feed.dataset.lastSig = sig;
+
+  feed.innerHTML = alerts.slice(0, 18).map(a => `
+    <div class="alert-item sev-${a.severity||'INFO'}">
+      <div class="alert-meta">${a.ts||''} [${a.zone||'SYS'}] ${a.layer||a.code||''}</div>
+      ${escHtml(a.message||a.code||'Event')}
+    </div>`).join('');
+}
+
+function renderFlow(id, arrId, lblId, val, za, zb) {
+  const v = val || 0;
+  const abs = Math.abs(v).toFixed(1);
+  setText(id, abs+' MW');
+  const from = v > 0.5 ? za : v < -0.5 ? zb : null;
+  const to   = v > 0.5 ? zb : v < -0.5 ? za : null;
+  const arr  = q(arrId), lbl = q(lblId);
+  if (from) {
+    setText(arrId, v > 0 ? '→' : '←');
+    arr.style.color = 'var(--teal)';
+    if (lbl) setText(lblId, `${from}→${to}`);
+  } else {
+    setText(arrId, '—');
+    arr.style.color = 'var(--dim)';
+    if (lbl) setText(lblId, `${za}↔${zb}`);
+  }
+}
+
+// ── DOM helpers ─────────────────────────────────────────────
+const q = id => document.getElementById(id);
+const setText = (id, v) => { const e = q(id); if (e) e.textContent = v; };
+const setClass = (id, c) => { const e = q(id); if (e) e.className = c; };
+const setW = (id, pct) => { const e = q(id); if (e) e.style.width = clamp(pct,0,100)+'%'; };
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const fmt1 = v => (v||0).toFixed(1);
+const fmt2 = v => (v||0).toFixed(2);
+const escHtml = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function setLL(id, pct) {
+  const e = q(id);
+  if (!e) return;
+  if (pct === undefined) { e.textContent = '---%'; return; }
+  e.textContent = pct.toFixed(0)+'%';
+  e.setAttribute('fill', pct>95?'#ff1744':pct>80?'#ff6d00':'#4a6278');
+}
+
+function faultLine(id, isFaulted, normalColor) {
+  const e = q(id);
+  if (!e) return;
+  if (isFaulted) {
+    e.setAttribute('stroke', '#ff1744');
+    e.setAttribute('stroke-dasharray', '4 4');
+    e.style.animationPlayState = 'paused';
+    e.setAttribute('opacity', '0.6');
+  } else {
+    e.setAttribute('stroke', normalColor);
+    e.setAttribute('stroke-dasharray', '10 6');
+    e.style.animationPlayState = 'running';
+    e.setAttribute('opacity', '0.85');
+  }
+}
+
+function statusDot(id, data) {
+  const e = q(id);
+  if (!e) return;
+  const shed = (data.shed_MW||0) > 0.5;
+  const overload = (data.feeder_loading_pct||0) > 95;
+  const warn = (data.feeder_loading_pct||0) > 80;
+  e.setAttribute('fill', shed||overload ? '#ff1744' : warn ? '#ffb300' : '#00e676');
+  e.setAttribute('filter', 'url(#glow-s)');
+}
+
+// ── Fault injection controls ─────────────────────────────────
+async function fi(lineId) {
+  try {
+    await fetch(`${API_URL}/api/control/fault`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({line_id:lineId, action:'fault'})
+    });
+    addHeal(`🔴 Fault injected: ${lineId} — self-healer armed`);
+  } catch(e) { addHeal(`⚠ Cannot reach API: ${e.message}`); }
+}
+
+async function ra() {
+  const lines = ['TL_HV_SUBA','TL_HV_SUBB','TL_HV_SUBC','TL_SUBA_SUBB','TL_SUBB_SUBC','TL_SUBA_SUBC','TL_COAL1_HV','TL_COAL2_HV'];
+  for (const l of lines) {
+    try {
+      await fetch(`${API_URL}/api/control/fault`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({line_id:l, action:'restore'})
+      });
+    } catch(e) {}
+  }
+  addHeal('✅ All lines restored to NOMINAL service');
+}
+
+function addHeal(msg) {
+  const el = q('heal-log');
+  const d = document.createElement('div');
+  d.className = 'heal-item';
+  d.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  el.insertBefore(d, el.firstChild);
+  while (el.children.length > 12) el.removeChild(el.lastChild);
+}
+
+// ── Boot ────────────────────────────────────────────────────
+connect();
+</script>
+</body>
+</html>

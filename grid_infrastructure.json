@@ -1,0 +1,352 @@
+{
+  "meta": {
+    "grid_name": "TNEB Smart Grid \u2014 Coimbatore Multi-Zone",
+    "generated_at": "2026-03-14T14:52:09.774608",
+    "seed": 86896,
+    "voltage_levels_kV": [
+      400,
+      220,
+      110,
+      33,
+      11
+    ],
+    "zones": [
+      "A",
+      "B",
+      "C"
+    ],
+    "external_plants": [
+      "COAL_PLANT_EXT_01",
+      "COAL_PLANT_EXT_02",
+      "SOLAR_FARM_EXT_01",
+      "WIND_FARM_EXT_01"
+    ],
+    "total_external_capacity_MW": 770,
+    "note": "Static topology snapshot.  Real-time telemetry per zone is in data/data_A|B|C/{power_generation,consumption,weather}.jsonl"
+  },
+  "external_plants": [
+    {
+      "plant_id": "COAL_PLANT_EXT_01",
+      "plant_type": "coal",
+      "capacity_MW": 300,
+      "location": {
+        "lat": 11.2,
+        "lon": 77.15,
+        "place": "Mettupalayam"
+      },
+      "description": "Super-critical thermal coal plant \u2014 primary HV baseload source"
+    },
+    {
+      "plant_id": "COAL_PLANT_EXT_02",
+      "plant_type": "coal",
+      "capacity_MW": 200,
+      "location": {
+        "lat": 11.35,
+        "lon": 77.08,
+        "place": "Gobichettipalayam"
+      },
+      "description": "Sub-critical thermal plant \u2014 secondary baseload dispatch"
+    },
+    {
+      "plant_id": "SOLAR_FARM_EXT_01",
+      "plant_type": "solar",
+      "capacity_MW": 150,
+      "location": {
+        "lat": 11.18,
+        "lon": 77.28,
+        "place": "Palladam Solar Park"
+      },
+      "description": "Utility-scale ground-mount solar farm on flat land"
+    },
+    {
+      "plant_id": "WIND_FARM_EXT_01",
+      "plant_type": "wind",
+      "capacity_MW": 120,
+      "location": {
+        "lat": 11.42,
+        "lon": 76.82,
+        "place": "Udumalpet Ridge"
+      },
+      "description": "Onshore wind farm on Western Ghats ridge \u2014 strong Aw season winds"
+    }
+  ],
+  "backbone_nodes": [
+    {
+      "node_id": "HV_BUS_MAIN",
+      "type": "400kV_HV_bus",
+      "description": "Main 400 kV inter-regional bus receiving power from all external plants and dispatching to zones",
+      "location": {
+        "lat": 11.1,
+        "lon": 77.05
+      },
+      "connected_to_plants": [
+        "COAL_PLANT_EXT_01",
+        "COAL_PLANT_EXT_02",
+        "SOLAR_FARM_EXT_01",
+        "WIND_FARM_EXT_01"
+      ],
+      "connected_to_zones": [
+        "SUB_A",
+        "SUB_B",
+        "SUB_C"
+      ],
+      "max_capacity_MW": 900
+    },
+    {
+      "node_id": "SUB_A",
+      "type": "110kV_zone_substation",
+      "zone": "A",
+      "location": {
+        "lat": 11.02,
+        "lon": 77.025
+      },
+      "connected_nodes": [
+        "HV_BUS_MAIN",
+        "SUB_B",
+        "SUB_C"
+      ],
+      "max_capacity_MW": 120,
+      "current_load_MW": 87.4,
+      "transformer_MVA": 150,
+      "voltage_primary_kV": 110,
+      "voltage_secondary_kV": 33,
+      "line_status": "NOMINAL"
+    },
+    {
+      "node_id": "SUB_B",
+      "type": "110kV_zone_substation",
+      "zone": "B",
+      "location": {
+        "lat": 11.038,
+        "lon": 77.062
+      },
+      "connected_nodes": [
+        "HV_BUS_MAIN",
+        "SUB_A",
+        "SUB_C"
+      ],
+      "max_capacity_MW": 200,
+      "current_load_MW": 158.2,
+      "transformer_MVA": 250,
+      "voltage_primary_kV": 110,
+      "voltage_secondary_kV": 33,
+      "line_status": "NOMINAL"
+    },
+    {
+      "node_id": "SUB_C",
+      "type": "110kV_zone_substation",
+      "zone": "C",
+      "location": {
+        "lat": 10.99,
+        "lon": 76.968
+      },
+      "connected_nodes": [
+        "HV_BUS_MAIN",
+        "SUB_A",
+        "SUB_B"
+      ],
+      "max_capacity_MW": 150,
+      "current_load_MW": 112.6,
+      "transformer_MVA": 180,
+      "voltage_primary_kV": 110,
+      "voltage_secondary_kV": 33,
+      "line_status": "NOMINAL"
+    }
+  ],
+  "transmission_lines": [
+    {
+      "line_id": "TL_COAL1_HV",
+      "from": "COAL_PLANT_EXT_01",
+      "to": "HV_BUS_MAIN",
+      "voltage_kV": 400,
+      "max_capacity_MW": 300,
+      "length_km": 42.0,
+      "resistance_ohm_per_km": 0.018,
+      "line_status": "NOMINAL"
+    },
+    {
+      "line_id": "TL_COAL2_HV",
+      "from": "COAL_PLANT_EXT_02",
+      "to": "HV_BUS_MAIN",
+      "voltage_kV": 400,
+      "max_capacity_MW": 200,
+      "length_km": 58.0,
+      "resistance_ohm_per_km": 0.018,
+      "line_status": "NOMINAL"
+    },
+    {
+      "line_id": "TL_SOLAR_HV",
+      "from": "SOLAR_FARM_EXT_01",
+      "to": "HV_BUS_MAIN",
+      "voltage_kV": 220,
+      "max_capacity_MW": 150,
+      "length_km": 28.0,
+      "resistance_ohm_per_km": 0.028,
+      "line_status": "NOMINAL"
+    },
+    {
+      "line_id": "TL_WIND_HV",
+      "from": "WIND_FARM_EXT_01",
+      "to": "HV_BUS_MAIN",
+      "voltage_kV": 220,
+      "max_capacity_MW": 120,
+      "length_km": 61.0,
+      "resistance_ohm_per_km": 0.028,
+      "line_status": "NOMINAL"
+    },
+    {
+      "line_id": "TL_HV_SUBA",
+      "from": "HV_BUS_MAIN",
+      "to": "SUB_A",
+      "voltage_kV": 110,
+      "max_capacity_MW": 120,
+      "length_km": 8.5,
+      "resistance_ohm_per_km": 0.042,
+      "line_status": "NOMINAL"
+    },
+    {
+      "line_id": "TL_HV_SUBB",
+      "from": "HV_BUS_MAIN",
+      "to": "SUB_B",
+      "voltage_kV": 110,
+      "max_capacity_MW": 200,
+      "length_km": 6.2,
+      "resistance_ohm_per_km": 0.04,
+      "line_status": "NOMINAL"
+    },
+    {
+      "line_id": "TL_HV_SUBC",
+      "from": "HV_BUS_MAIN",
+      "to": "SUB_C",
+      "voltage_kV": 110,
+      "max_capacity_MW": 150,
+      "length_km": 12.3,
+      "resistance_ohm_per_km": 0.044,
+      "line_status": "NOMINAL"
+    },
+    {
+      "line_id": "TL_SUBA_SUBB",
+      "from": "SUB_A",
+      "to": "SUB_B",
+      "voltage_kV": 33,
+      "max_capacity_MW": 50,
+      "length_km": 4.8,
+      "resistance_ohm_per_km": 0.065,
+      "line_status": "NOMINAL"
+    },
+    {
+      "line_id": "TL_SUBB_SUBC",
+      "from": "SUB_B",
+      "to": "SUB_C",
+      "voltage_kV": 33,
+      "max_capacity_MW": 50,
+      "length_km": 8.1,
+      "resistance_ohm_per_km": 0.065,
+      "line_status": "NOMINAL"
+    },
+    {
+      "line_id": "TL_SUBA_SUBC",
+      "from": "SUB_A",
+      "to": "SUB_C",
+      "voltage_kV": 33,
+      "max_capacity_MW": 40,
+      "length_km": 6.4,
+      "resistance_ohm_per_km": 0.068,
+      "line_status": "NOMINAL"
+    }
+  ],
+  "zone_profiles": {
+    "A": {
+      "name": "Zone A \u2014 Peelamedu Residential Suburb",
+      "location": {
+        "lat": 11.02,
+        "lon": 77.025,
+        "city": "Coimbatore"
+      },
+      "description": "Dense residential suburb with high prosumer rooftop solar penetration and strong EV adoption.",
+      "local_plants": [
+        {
+          "plant_id": "PROSUMER_ROOFTOP_A",
+          "plant_type": "rooftop_solar",
+          "capacity_MW": 18.0,
+          "description": "Aggregated residential + commercial rooftop PV",
+          "efficiency": 0.175
+        },
+        {
+          "plant_id": "BESS_A",
+          "plant_type": "battery_storage",
+          "capacity_MW": 5.0,
+          "description": "Community Battery Energy Storage System (charge/discharge)",
+          "efficiency": null
+        }
+      ],
+      "demand_peaks_MW": {
+        "residential": 45.0,
+        "industrial": 12.0,
+        "commercial": 8.0,
+        "ev_charging": 20.0,
+        "total_approx": 85.0
+      },
+      "local_generation_capacity_MW": 23.0
+    },
+    "B": {
+      "name": "Zone B \u2014 SIDCO Industrial Estate",
+      "location": {
+        "lat": 11.038,
+        "lon": 77.062,
+        "city": "Coimbatore"
+      },
+      "description": "Large industrial estate with heavy continuous loads, some factory-roof solar, and minimal residential.",
+      "local_plants": [
+        {
+          "plant_id": "FACTORY_SOLAR_B",
+          "plant_type": "rooftop_solar",
+          "capacity_MW": 22.0,
+          "description": "Factory & warehouse rooftop solar panels",
+          "efficiency": 0.185
+        },
+        {
+          "plant_id": "CAPTIVE_WIND_B",
+          "plant_type": "wind",
+          "capacity_MW": 15.0,
+          "description": "Captive wind turbine cluster inside industrial park",
+          "efficiency": null
+        }
+      ],
+      "demand_peaks_MW": {
+        "residential": 8.0,
+        "industrial": 130.0,
+        "commercial": 5.0,
+        "ev_charging": 6.0,
+        "total_approx": 149.0
+      },
+      "local_generation_capacity_MW": 37.0
+    },
+    "C": {
+      "name": "Zone C \u2014 RS Puram Commercial & Mixed-Use",
+      "location": {
+        "lat": 10.99,
+        "lon": 76.968,
+        "city": "Coimbatore"
+      },
+      "description": "City-centre commercial corridor with offices, malls, hotels and mixed residential. High daytime commercial load.",
+      "local_plants": [
+        {
+          "plant_id": "COMMERCIAL_SOLAR_C",
+          "plant_type": "rooftop_solar",
+          "capacity_MW": 10.0,
+          "description": "Mall / office-building rooftop solar",
+          "efficiency": 0.18
+        }
+      ],
+      "demand_peaks_MW": {
+        "residential": 22.0,
+        "industrial": 18.0,
+        "commercial": 42.0,
+        "ev_charging": 14.0,
+        "total_approx": 96.0
+      },
+      "local_generation_capacity_MW": 10.0
+    }
+  }
+}
