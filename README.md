@@ -1,4 +1,4 @@
-# TNEB Smart Grid Platform — Quickstart
+# Smart Grid Platform — Quickstart
 
 ## One-time setup (do this ONCE after extracting the zip)
 
