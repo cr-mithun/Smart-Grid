@@ -1,6 +1,6 @@
 # Smart Grid Platform — Quickstart
 
-## One-time setup (do this ONCE after extracting the zip)
+## One-time setup (do this ONCE)
 
 ```bash
 cd smart_grid
